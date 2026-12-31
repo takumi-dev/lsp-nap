@@ -81,6 +81,9 @@ for (const adapter of ['nap.dart','nap.dill']) test(adapter+' real Dart SDK: shu
   fs.writeFileSync(lease,'');
   await waitFor('exited ');
   assert.match(trace,/exited \d+ 0/);
+  const status=()=>JSON.parse(fs.readFileSync(lease+'.status','utf8'));
+  assert.equal(status().state,'asleep');
+  assert.equal(status().server,null);
   const adapterRSS=Number(trace.match(/idle adapter RSS (\d+)/)[1]);
   assert.ok(adapterRSS>0);
   t.diagnostic('Idle adapter RSS: '+(adapterRSS/1048576).toFixed(1)+' MiB');
@@ -100,6 +103,8 @@ for (const adapter of ['nap.dart','nap.dill']) test(adapter+' real Dart SDK: shu
   assert.equal(pids.length,2);
   assert.notEqual(pids[0],pids[1]);
   assert.ok(trace.includes('restored'));
+  assert.equal(status().state,'restored');
+  assert.equal(status().server,Number(pids[1]));
   await request('shutdown',null);
   send({method:'exit'});
   assert.equal((await exit)[0],0);

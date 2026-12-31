@@ -60,6 +60,7 @@ test('extension requests idle, resets on focus and guards debug sessions', async
   assert.deepEqual(called,['rust-analyzer.stopServer']);
   vscode.window.visibleTextEditors=[{document:{languageId:'dart'}}];
   events.onDidChangeVisibleTextEditors();
+  actions['lspNap.restDart']();
   assert.ok(!fs.existsSync(lease));
   events.onDidStartDebugSession({id:'a'});
   events.onDidStartDebugSession({id:'b'});

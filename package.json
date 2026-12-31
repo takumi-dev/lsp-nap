@@ -2,7 +2,7 @@
   "name": "lsp-nap",
   "displayName": "LSP Nap",
   "description": "Rest idle language servers while you work in another language. Experimental Dart and Rust adapters.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "lsp-nap",
   "license": "MIT",
   "engines": {
@@ -47,6 +47,10 @@
       {
         "command": "lspNap.toggle",
         "title": "LSP Nap: Toggle Keep Awake for This Window"
+      },
+      {
+        "command": "lspNap.restDart",
+        "title": "LSP Nap: Request Dart Sleep Now"
       }
     ],
     "configuration": {

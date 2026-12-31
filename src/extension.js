@@ -14,6 +14,14 @@ function activate(ctx) {
   const kernel = path.join(root, 'nap.dill');
   const lease = path.join(root, process.pid + '.idle');
   const clock = new Clock(Date.now());
+  function adapterStatus() {
+    try {
+      const status = JSON.parse(fs.readFileSync(lease + '.status', 'utf8'));
+      if (status.at < activatedAt - 60000 || !['running','restoring','restored','asleep','closed'].includes(status.state)) return '';
+      return ' | last adapter event: ' + status.state + ' at ' + new Date(status.at).toLocaleTimeString();
+    } catch { return ''; }
+  }
+  const activatedAt = Date.now();
   const sessions = new Set();
   const output = win.createOutputChannel('LSP Nap');
   let pinned = false, timer, stopped = false, lastLease = 0;
@@ -100,6 +108,11 @@ function activate(ctx) {
     }
   }
   ctx.subscriptions.push(output,
+    commands.registerCommand('lspNap.restDart', () => {
+      clock.last.dart = Date.now() - 1440 * 60000;
+      update();
+      void win.showInformationMessage('LSP Nap: Dart ' + dartStatus);
+    }),
     commands.registerCommand('lspNap.setupDart', () => prepare(false)),
     commands.registerCommand('lspNap.prepareKernel', () => prepare(true)),
     commands.registerCommand('lspNap.toggle', () => {
@@ -109,7 +122,7 @@ function activate(ctx) {
     }),
     commands.registerCommand('lspNap.status', () => {
       update();
-      output.appendLine('Dart: ' + dartStatus + ' | Rust: ' + (lastError || (rust.sleeping ? 'stop issued' : rustStatus)));
+      output.appendLine('Dart: ' + dartStatus + adapterStatus() + ' | Rust: ' + (lastError || (rust.sleeping ? 'stop issued' : rustStatus)));
       output.show(true);
     }),
     win.onDidChangeWindowState(() => update()),

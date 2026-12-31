@@ -145,6 +145,34 @@ class Bridge {
   final snapshot = Snapshot();
   final requests = <Object>{}, callbacks = <Object>{}, progress = <Object>{};
   final queue = <Msg>[];
+  // Older SDKs may answer before the initial analysis context is ready.
+  // Only retry read-only requests for the same version of the document.
+  final reads = <Object, Msg>{};
+  int readyUntil = 0;
+  void clearReads(String? uri) {
+    reads.removeWhere(
+      (_, m) => uri == null || m['params']?['textDocument']?['uri'] == uri,
+    );
+  }
+
+  void report(String state) {
+    final path = lease?.path;
+    if (path == null) return;
+    try {
+      File('$path.status').writeAsStringSync(
+        jsonEncode({
+          'state': state,
+          'sdk': Platform.version.split(' ').first,
+          'adapter': pid,
+          'server': child?.pid,
+          'at': now,
+        }),
+      );
+    } on FileSystemException {
+      // Status is optional. A read-only directory must not block analysis.
+    }
+  }
+
   final registrations = <String, String>{}, aliases = <String, String>{};
   final diagnosed = <String>{};
   File? lease;
@@ -204,6 +232,7 @@ class Bridge {
         if (phase != Phase.stopping || code != 0)
           exit(code == 0 && phase != Phase.closing ? 1 : code);
         phase = Phase.asleep;
+        report('asleep');
         log('idle adapter RSS ${ProcessInfo.currentRss}');
         for (final uri in diagnosed) {
           send(
@@ -238,6 +267,7 @@ class Bridge {
       );
     } else if (phase == Phase.asleep && (queue.isNotEmpty || !idle)) {
       phase = Phase.restoring;
+      report('restoring');
       deadline = Timer(
         Duration(seconds: 30),
         () => fatal(TimeoutException('initialize')),
@@ -250,6 +280,7 @@ class Bridge {
     final method = m['method'];
     final id = m['id'];
     if (method == 'exit' && child == null) exit(0);
+    if (method == 'shutdown' || method == 'exit') report('closed');
     if (phase == Phase.asleep && method == 'shutdown') {
       phase = Phase.closing;
       send(stdout, {'jsonrpc': '2.0', 'id': id, 'result': null});
@@ -277,7 +308,26 @@ class Bridge {
       if (pid is int && pid > 0)
         lease = File.fromUri(Platform.script.resolve('$pid.idle'));
     }
-    if (method == 'initialized') initialized = true;
+    if (method == 'initialized') {
+      initialized = true;
+      readyUntil = now + 5000;
+      report('running');
+    }
+    if (method == 'textDocument/didChange' ||
+        method == 'textDocument/didClose') {
+      clearReads(m['params']['textDocument']['uri']);
+    }
+    if (method == r'$/cancelRequest') reads.remove(m['params']['id']);
+    if (id != null &&
+        now < readyUntil &&
+        const {
+          'textDocument/hover',
+          'textDocument/definition',
+          'textDocument/completion',
+        }.contains(method)) {
+      reads[id] = m;
+    }
+    if (method == 'shutdown' || method == 'exit') clearReads(null);
     if (method == 'shutdown' || method == 'exit') phase = Phase.closing;
     if (method != null && id != null) requests.add(id);
     if (method != null && method != 'workspace/didChangeWatchedFiles')
@@ -340,6 +390,8 @@ class Bridge {
         }
         phase = Phase.running;
         lastActive = now;
+        readyUntil = now + 5000;
+        report('restored');
         // Background feature requests should not create rapid stop/start loops.
         nextAttempt = now + 60000;
         log('restored');
@@ -349,6 +401,21 @@ class Bridge {
         queue.clear();
         return;
       }
+      final original = reads[id];
+      if (m['error']?['code'] == -32007 &&
+          original != null &&
+          now < readyUntil) {
+        Timer(const Duration(milliseconds: 120), () {
+          if (phase == Phase.running && identical(reads[id], original)) {
+            send(child!.stdin, original);
+          } else {
+            requests.remove(id);
+            send(stdout, m);
+          }
+        });
+        return;
+      }
+      reads.remove(id);
       requests.remove(id);
       if (id == snapshot.init?['id'] && !initialized) {
         final encoding = m['result']?['capabilities']?['positionEncoding'];

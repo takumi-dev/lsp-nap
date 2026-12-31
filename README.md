@@ -12,7 +12,7 @@ The editor and Dart tooling daemon stay open. You trade background diagnostics a
 2. Install Dart-Code and verify the default SDK works. Save your previous **Dart: Analyzer Path**. Do not combine this with another custom analyzer. This setting applies to *all* Dart projects using the profile.
 3. Pick one setup command. Both copy a path to the clipboard. They do not change settings.
    - **LSP Nap: Compile Low-Memory Dart Adapter and Copy Path** for one fixed SDK. Choose the trusted SDK executable, e.g. `bin/cache/dart-sdk/bin/dart` inside Flutter. This executes the selected binary. Recompile after SDK changes.
-   - **LSP Nap: Prepare Dart Adapter and Copy Path** for a source adapter with higher idle memory. Only Dart 3.14.0 has been tested.
+   - **LSP Nap: Prepare Dart Adapter and Copy Path** for a source adapter with higher idle memory. Use a matching SDK for each kernel. For mixed SDKs, scope the compiled path to one local workspace in an ignored settings file.
 4. Paste the path into **Dart: Analyzer Path** in User Settings. Reload the window. Repeat setup after adapter upgrades. Never commit this path.
 5. Set the following in User Settings for a short trial. Open a Dart file, verify hover, save, then switch to a Markdown file so no Dart editor is visible. Wait about 70 seconds. Check **LSP Nap: Show Status** and the analyzer process in your OS monitor. Return to Dart and check hover and definition again.
 
@@ -28,8 +28,8 @@ The editor and Dart tooling daemon stay open. You trade background diagnostics a
 
 ## Behavior and limits
 
-- Default 10 minutes, range 1–1440. A visible target editor in a focused window, unsaved changes to that language, a VS Code task or a debug session prevents sleep. An unfocused window can sleep. Use **LSP Nap: Toggle Keep Awake for This Window** for long-running terminal work. Status reports intent, not an OS measurement.
-- Dart-Code launches the adapter via [dart.analyzerPath](https://dartcode.org/docs/settings/#dartanalyzerpath). Only an empty, expiring per-host marker is used for idle control. Editor contents and requests stay in memory. The SDK and installed extensions retain their normal behavior. No process scanning or killing unrelated processes.
+- Default 10 minutes, range 1–1440. A visible target editor in a focused window, unsaved changes to that language, a VS Code task or a debug session prevents sleep. An unfocused window can sleep. Use **LSP Nap: Toggle Keep Awake for This Window** for long-running terminal work. Status reports the requested state and the last adapter event. Use **LSP Nap: Request Dart Sleep Now** to skip the idle timer while keeping safeguards.
+- Dart-Code launches the adapter via [dart.analyzerPath](https://dartcode.org/docs/settings/#dartanalyzerpath). Idle control uses an empty, expiring per-host marker. The adjacent status file records the last transition, timestamp, SDK version and process IDs. Editor contents and requests stay in memory. The SDK and installed extensions retain their normal behavior. No process scanning or killing unrelated processes.
 - The adapter waits for outstanding requests and progress, sends LSP shutdown and exit, and clears published diagnostics while asleep. It wakes on a new request or removal/expiry of the 45-second marker. Background calls can wake it too. A 60-second cooldown limits rapid cycles.
 - Sleep is skipped for changed workspace roots, notebook sessions, unsupported position encodings or incomplete snapshots. Snapshot limit is 256 documents and 4,194,304 UTF-16 code units total. Messages over 128 MiB or more than 4,096 queued messages cause disconnection. Unusual dynamic registrations, plugins and Flutter tooling need more testing. If features fail, revert the path.
 - Rust requires active **rust-lang.rust-analyzer** and `lspNap.rust` enabled. A manually stopped server may be restarted. Remote windows, other language servers and browser editions are outside this prototype.
