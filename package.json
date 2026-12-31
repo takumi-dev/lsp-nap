@@ -1,0 +1,78 @@
+{
+  "name": "lsp-nap",
+  "displayName": "LSP Nap",
+  "description": "Rest idle language servers while you work in another language. Experimental Dart and Rust adapters.",
+  "version": "0.1.0",
+  "publisher": "lsp-nap",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "python3 tools/package.py"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "lspNap.setupDart",
+        "title": "LSP Nap: Prepare Dart Adapter and Copy Path"
+      },
+      {
+        "command": "lspNap.prepareKernel",
+        "title": "LSP Nap: Compile Low-Memory Dart Adapter and Copy Path"
+      },
+      {
+        "command": "lspNap.status",
+        "title": "LSP Nap: Show Status"
+      },
+      {
+        "command": "lspNap.toggle",
+        "title": "LSP Nap: Toggle Keep Awake for This Window"
+      }
+    ],
+    "configuration": {
+      "title": "LSP Nap",
+      "properties": {
+        "lspNap.idleMinutes": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 1440,
+          "scope": "application",
+          "description": "Minutes without foreground activity for a language before requesting sleep."
+        },
+        "lspNap.dart": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Allow idle shutdown only if you have explicitly configured the Dart adapter."
+        },
+        "lspNap.rust": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "Allow LSP Nap to stop and start an active rust-analyzer extension. May resume a server you stopped manually."
+        }
+      }
+    }
+  }
+}

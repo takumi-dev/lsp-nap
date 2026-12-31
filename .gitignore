@@ -1,0 +1,4 @@
+dist/
+node_modules/
+.dart_tool/
+.DS_Store
