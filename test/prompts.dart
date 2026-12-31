@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import '../src/nap.dart';
 
 void check(bool value, String detail) {
@@ -12,7 +15,8 @@ Msg suggestion(Object id) => rpc('window/showMessageRequest', id, {
   ],
 });
 
-void main() {
+Future<void> main() async {
+  await checkShutdownGate();
   final prompts = FixPrompts();
   for (final m in [
     rpc('workspace/applyEdit', 1, {}),
@@ -77,4 +81,85 @@ void main() {
     bridge.fixes.pending.length == 1,
     'late cancellation reached a new prompt',
   );
+}
+
+// Run the real bridge handlers with a controlled clock. The fake process
+// records LSP frames, so a change to the shutdown gate fails this test even
+// if a particular SDK no longer offers automatic fixes on tiny projects.
+class RecordingServer implements Process {
+  final input = StreamController<List<int>>();
+  @override
+  late final stdin = IOSink(input.sink);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class TestBridge extends Bridge {
+  TestBridge() : super([]);
+  @override
+  int now = 100000;
+  @override
+  bool idle = false;
+}
+
+Future<void> checkShutdownGate() async {
+  final server = RecordingServer();
+  final input = frames(server.input.stream).toList();
+  final bridge = TestBridge()
+    ..child = server
+    ..initialized = true;
+  bridge.snapshot.init = rpc('initialize', 0, {});
+  final first = suggestion(41);
+  bridge.server(first);
+  bridge.client({
+    'id': first['id'],
+    'result': {'title': 'Review'},
+  });
+  final second = suggestion(42);
+  bridge.server(second);
+  bridge.now += 29999;
+  bridge.idle = true;
+  bridge.tick();
+  check(bridge.phase == Phase.running, 'premature shutdown');
+  bridge.now++;
+  bridge.idle = false;
+  bridge.tick();
+  check(bridge.fixes.pending.isNotEmpty, 'dismissed while active');
+  bridge.idle = true;
+  bridge.server(rpc('workspace/applyEdit', 43, {}));
+  bridge.tick();
+  check(bridge.phase == Phase.running, 'pending edit ignored');
+  bridge.client({
+    'id': 43,
+    'result': {'applied': false},
+  });
+  bridge.progress.add('analysis');
+  bridge.tick();
+  check(bridge.phase == Phase.running, 'active analysis ignored');
+  bridge.progress.clear();
+  bridge.requests.add(44);
+  bridge.tick();
+  check(bridge.phase == Phase.running, 'pending request ignored');
+  bridge.requests.clear();
+  bridge.tick();
+  bridge.deadline?.cancel();
+  check(bridge.phase == Phase.stopping, 'unanswered suggestion blocked sleep');
+  await server.stdin.close();
+  final sent = await input;
+  check(sent.length == 4, 'unexpected server traffic');
+  check(
+    sent[0]['id'] == 41 && sent[0]['result']['title'] == 'Review',
+    'normal reply lost',
+  );
+  check(
+    sent[1]['id'] == 43 && sent[1]['result']['applied'] == false,
+    'edit reply lost',
+  );
+  check(
+    sent[2]['id'] == 42 &&
+        sent[2].containsKey('result') &&
+        sent[2]['result'] == null,
+    'missing no-selection reply',
+  );
+  check(sent[3]['method'] == 'shutdown', 'shutdown must follow dismissal');
 }
