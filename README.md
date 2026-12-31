@@ -6,9 +6,11 @@ Switch from Dart to another language without closing your workspace. After 10 mi
 
 The editor and Dart tooling daemon stay open. You trade background diagnostics and some first-request latency for a smaller idle process tree. The adapter also adds overhead while awake. Measure the combined footprint on your own workload.
 
+**Known limitation in this preview** — In a Flutter workspace with Dart 3.9.2, the server stayed running despite repeated idle requests. The cause is still under investigation. In **LSP Nap: Show Status**, look for the adapter event `asleep` to confirm shutdown. A `sleep requested` message alone does not confirm memory was released.
+
 ## Try it
 
-1. Run `npm run package` with Python 3.10+ and Node 22+. No npm install is needed. In a **separate local VS Code profile**, use **Extensions: Install from VSIX** and select the file under `dist/`. Requires VS Code 1.95+ and a trusted local folder.
+1. In a **separate local VS Code profile**, install **LSP Nap** (`lsp-nap.lsp-nap`) from Extensions and open a trusted local folder in VS Code 1.95+. If building from source, run `npm run package` with Python 3.10+ and Node 22+, then use **Extensions: Install from VSIX** on the file under `dist/`.
 2. Install Dart-Code and verify the default SDK works. Save your previous **Dart: Analyzer Path**. Do not combine this with another custom analyzer. This setting applies to *all* Dart projects using the profile.
 3. Pick one setup command. Both copy a path to the clipboard. They do not change settings.
    - **LSP Nap: Compile Low-Memory Dart Adapter and Copy Path** for one fixed SDK. Choose the trusted SDK executable, e.g. `bin/cache/dart-sdk/bin/dart` inside Flutter. This executes the selected binary. Recompile after SDK changes.

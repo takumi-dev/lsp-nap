@@ -14,12 +14,17 @@ manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 <Identity Language="en-US" Id="lsp-nap" Version="{version}" Publisher="lsp-nap"/>
 <DisplayName>LSP Nap</DisplayName>
 <Description xml:space="preserve">{meta['description']}</Description>
+<Tags>{','.join(meta['keywords'])}</Tags>
 <Categories>Other</Categories>
-<License>extension/LICENSE</License>
+<GalleryFlags>Public Preview</GalleryFlags>
 <Properties>
 <Property Id="Microsoft.VisualStudio.Code.Engine" Value="{meta['engines']['vscode']}"/>
 <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/>
+<Property Id="Microsoft.VisualStudio.Code.ExecutesCode" Value="true"/>
+<Property Id="Microsoft.VisualStudio.Services.GitHubFlavoredMarkdown" Value="true"/>
+<Property Id="Microsoft.VisualStudio.Services.Content.Pricing" Value="Free"/>
 </Properties>
+<License>extension/LICENSE</License>
 </Metadata>
 <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
 <Dependencies/>
@@ -42,6 +47,12 @@ files = {'extension.vsixmanifest': manifest.encode(), '[Content_Types].xml': typ
 for name in ['package.json', 'README.md', 'README.ja.md', 'LICENSE',
              'src/extension.js', 'src/policy.js', 'src/nap.dart']:
     files['extension/' + name] = (root / name).read_bytes()
+# The Marketplace listing renders one Markdown file without sibling links.
+english = files['extension/README.md'].decode().replace(
+    '[日本語](README.ja.md)', '日本語の説明は下部にあります')
+japanese = files['extension/README.ja.md'].decode().replace(
+    '[English](README.md) · ', '').replace('# LSP Nap', '# LSP Nap 日本語ガイド', 1)
+files['extension/README.md'] = (english + '\n---\n\n' + japanese).encode()
 with zipfile.ZipFile(out, 'w') as z:
     for name, data in files.items():
         z.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)

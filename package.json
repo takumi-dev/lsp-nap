@@ -1,8 +1,10 @@
 {
   "name": "lsp-nap",
   "displayName": "LSP Nap",
-  "description": "Rest idle language servers while you work in another language. Experimental Dart and Rust adapters.",
-  "version": "0.1.1",
+  "description": "Request idle shutdown of the Dart analysis server or rust-analyzer and restart it when needed. Manual setup required.",
+  "version": "0.1.2",
+  "preview": true,
+  "keywords": ["dart", "flutter", "rust", "rust-analyzer", "lsp", "memory"],
   "publisher": "lsp-nap",
   "license": "MIT",
   "engines": {
