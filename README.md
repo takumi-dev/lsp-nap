@@ -6,7 +6,7 @@ Switch from Dart to another language without closing your workspace. After 10 mi
 
 The editor and Dart tooling daemon stay open. You trade background diagnostics and some first-request latency for a smaller idle process tree. The adapter also adds overhead while awake. Measure the combined footprint on your own workload.
 
-**Known limitation in this preview** — In a Flutter workspace with Dart 3.9.2, the server stayed running despite repeated idle requests. The cause is still under investigation. In **LSP Nap: Show Status**, look for the adapter event `asleep` to confirm shutdown. A `sleep requested` message alone does not confirm memory was released.
+**Upgrading to 0.1.3** — Run the setup command again with the same SDK and restart the Dart analysis server. Earlier adapters could stay awake indefinitely while VS Code waited for an answer to Dart’s optional automatic fixes prompt. When all sleep conditions are met and that specific prompt has been open for at least 30 seconds, LSP Nap dismisses it without selecting an action. Late replies are ignored. Other prompts and active analysis still block sleep. Check **LSP Nap: Show Status** for `asleep` to confirm shutdown.
 
 ## Try it
 

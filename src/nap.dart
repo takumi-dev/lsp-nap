@@ -139,7 +139,53 @@ class Snapshot {
 
 enum Phase { running, stopping, asleep, restoring, closing }
 
+// Dart can leave its optional Fix All suggestion open indefinitely. Only
+// this specific informational prompt can be dismissed on idle. A fresh
+// editor ID keeps a late click from answering a new server's reused ID.
+class FixPrompts {
+  static const prefix = 'lsp-nap:fix:';
+  static const message =
+      'Your project contains issues that can be fixed automatically.';
+  final pending = <String, ({Object serverId, int since})>{};
+  int serial = 0;
+
+  bool forward(Msg request, int now) {
+    final params = request['params'];
+    if (request['method'] != 'window/showMessageRequest' ||
+        params is! Map ||
+        params['type'] != 3 ||
+        params['message'] != message)
+      return false;
+    final editorId = '$prefix${++serial}';
+    pending[editorId] = (serverId: request['id'] as Object, since: now);
+    request['id'] = editorId;
+    return true;
+  }
+
+  void translateCancel(Msg notification) {
+    final params = notification['params'];
+    for (final entry in pending.entries) {
+      if (entry.value.serverId == params['id']) {
+        params['id'] = entry.key;
+        return;
+      }
+    }
+  }
+
+  bool canDismiss(int now) =>
+      pending.values.every((p) => now - p.since >= 30000);
+
+  void dismiss(void Function(Msg) toEditor, void Function(Msg) toServer) {
+    for (final entry in pending.entries) {
+      toEditor(rpc(r'$/cancelRequest', null, {'id': entry.key}));
+      toServer({'jsonrpc': '2.0', 'id': entry.value.serverId, 'result': null});
+    }
+    pending.clear();
+  }
+}
+
 class Bridge {
+  final fixes = FixPrompts();
   final List<String> args;
   Bridge(this.args);
   final snapshot = Snapshot();
@@ -258,7 +304,9 @@ class Bridge {
         requests.isEmpty &&
         callbacks.isEmpty &&
         progress.isEmpty &&
-        idle) {
+        idle &&
+        fixes.canDismiss(now)) {
+      fixes.dismiss((m) => send(stdout, m), (m) => send(child!.stdin, m));
       phase = Phase.stopping;
       send(child!.stdin, rpc('shutdown', stopId));
       deadline = Timer(
@@ -284,6 +332,13 @@ class Bridge {
     if (phase == Phase.asleep && method == 'shutdown') {
       phase = Phase.closing;
       send(stdout, {'jsonrpc': '2.0', 'id': id, 'result': null});
+      return;
+    }
+    if (method == null && id is String && id.startsWith(FixPrompts.prefix)) {
+      final prompt = fixes.pending.remove(id);
+      if (prompt != null) {
+        send(child!.stdin, {...m, 'id': prompt.serverId});
+      }
       return;
     }
     // Server requests during restore must be answered before initialization completes.
@@ -424,7 +479,9 @@ class Bridge {
       }
     } else if (id != null) {
       if (registration(m)) return;
-      callbacks.add(id);
+      if (!fixes.forward(m, now)) callbacks.add(id);
+    } else if (method == r'$/cancelRequest') {
+      fixes.translateCancel(m);
     } else if (method == r'$/progress') {
       final token = m['params']['token'];
       final value = m['params']['value'];

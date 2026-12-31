@@ -2,7 +2,7 @@
   "name": "lsp-nap",
   "displayName": "LSP Nap",
   "description": "Request idle shutdown of the Dart analysis server or rust-analyzer and restart it when needed. Manual setup required.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "preview": true,
   "keywords": ["dart", "flutter", "rust", "rust-analyzer", "lsp", "memory"],
   "publisher": "lsp-nap",
